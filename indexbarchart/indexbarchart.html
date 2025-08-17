@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Grouped Bar Chart Race</title>
+  <style>
+    :root {
+      --rowHeight: 80px;
+      --barGap: 6px;
+      --chartPadding: 24px;
+      --transitionMs: 1200ms;
+      --bg: #0b1020;
+      --fg: #e6e9f2;
+      --muted: #aab3c5;
+    }
+    body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); margin: 0; min-height: 100vh; display: grid; place-items: center; }
+    .wrap { width: min(1000px, 95vw); }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0 10px; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; color: var(--muted); }
+    button, select { background: #1b2140; color: var(--fg); border: 1px solid #2b335a; border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+    .chart { position: relative; padding: var(--chartPadding); border: 1px solid #232a4d; border-radius: 16px; background: linear-gradient(180deg, #0d1430, #0b1020); overflow: hidden; }
+    .row { position: relative; height: var(--rowHeight); margin-bottom: 16px; padding-left: 140px; }
+    .rowLabel { position: absolute; left: 0; top: 0; bottom: 0; display: flex; align-items: center; font-weight: 600; font-size: 16px; }
+    .subGroup { margin: 6px 0; display: flex; align-items: center; gap: 6px; }
+    .subLabel { width: 60px; font-size: 12px; text-align: right; color: var(--muted); }
+    .subBar { position: relative; height: 20px; border-radius: 6px; background: #5b8def; transition: width var(--transitionMs) ease; }
+    .subValue { position: absolute; right: 8px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 12px; color: var(--fg); }
+    .dateBadge { position: absolute; bottom: 10px; right: 16px; font-size: 36px; font-weight: 700; color: #33406f; pointer-events: none; }
+    .legend { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 0; }
+    .key { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); background: #111737; border: 1px solid #222a53; padding: 6px 8px; border-radius: 10px; }
+    .swatch { width: 12px; height: 12px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Income and Equity Bar Chart Race</h1>
+      <div class="controls">
+        <button id="play">Play</button>
+        <button id="pause" disabled>Pause</button>
+        <button id="reset">Reset</button>
+        <label>Speed <select id="speed"><option value="1">1x</option><option value="1.5">1.5x</option><option value="2">2x</option><option value="0.5">0.5x</option></select></label>
+      </div>
+    </header>
+
+    <div class="chart" id="chart">
+      <div class="dateBadge" id="dateBadge"></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div id="currentValues" style="margin-top:12px; font-size:12px; color: var(--muted);"></div>
+  </div>
+
+  <script>
+    const COLORS = { Income: "#5b8def", Equity: "#ff9f40" };
+    const MODELS = ["Scratch", "Traditional", "Paradigm"];
+
+    const FRAMES = [{"year":"Year 1","Scratch":{"Income":133388.0,"Equity":-212364.0},"Traditional":{"Income":400000.0,"Equity":0.0},"Paradigm":{"Income":700000.0,"Equity":210000.0}},{"year":"Year 2","Scratch":{"Income":233388.0,"Equity":-47406.0},"Traditional":{"Income":412000.0,"Equity":0.0},"Paradigm":{"Income":721000.0,"Equity":1070000.0}},{"year":"Year 3","Scratch":{"Income":333388.0,"Equity":120015.0},"Traditional":{"Income":424360.0,"Equity":0.0},"Paradigm":{"Income":742630.0,"Equity":1240000.0}},{"year":"Year 4","Scratch":{"Income":433388.0,"Equity":290054.0},"Traditional":{"Income":466775.0,"Equity":75272.0},"Paradigm":{"Income":765309.0,"Equity":1450000.0}},{"year":"Year 5","Scratch":{"Income":533388.0,"Equity":462870.0},"Traditional":{"Income":484775.0,"Equity":185187.0},"Paradigm":{"Income":788230.0,"Equity":1670000.0}},{"year":"Year 6","Scratch":{"Income":551388.0,"Equity":536136.0},"Traditional":{"Income":503315.0,"Equity":300931.0},"Paradigm":{"Income":811517.0,"Equity":1920500.0}},{"year":"Year 7","Scratch":{"Income":571388.0,"Equity":561439.0},"Traditional":{"Income":519001.0,"Equity":436074.0},"Paradigm":{"Income":835353.0,"Equity":2173225.0}},{"year":"Year 8","Scratch":{"Income":591388.0,"Equity":587511.0},"Traditional":{"Income":545482.0,"Equity":580000.0},"Paradigm":{"Income":859800.0,"Equity":2443587.0}},{"year":"Year 9","Scratch":{"Income":611388.0,"Equity":730840.0},"Traditional":{"Income":572706.0,"Equity":733693.0},"Paradigm":{"Income":884786.0,"Equity":2733028.0}},{"year":"Year 10","Scratch":{"Income":628952.0,"Equity":869456.0},"Traditional":{"Income":583207.0,"Equity":829117.0},"Paradigm":{"Income":908903.0,"Equity":3359116.0}},{"year":"Year 11","Scratch":{"Income":716431.0,"Equity":895539.0},"Traditional":{"Income":604700.0,"Equity":979380.0},"Paradigm":{"Income":934450.0,"Equity":3857983.0}},{"year":"Year 12","Scratch":{"Income":737924.0,"Equity":922405.0},"Traditional":{"Income":626837.0,"Equity":1137776.0},"Paradigm":{"Income":960534.0,"Equity":4436681.0}},{"year":"Year 13","Scratch":{"Income":760062.0,"Equity":950078.0},"Traditional":{"Income":649639.0,"Equity":1304773.0},"Paradigm":{"Income":987190.0,"Equity":5101183.0}},{"year":"Year 14","Scratch":{"Income":782864.0,"Equity":978580.0},"Traditional":{"Income":806350.0,"Equity":1343916.0},"Paradigm":{"Income":1014446.0,"Equity":5866361.0}},{"year":"Year 15","Scratch":{"Income":806350.0,"Equity":1007937.0},"Traditional":{"Income":830540.0,"Equity":1384234.0},"Paradigm":{"Income":1042339.0,"Equity":5821614.0}}];
+
+    const chart = document.getElementById("chart");
+    const dateBadge = document.getElementById("dateBadge");
+    const legend = document.getElementById("legend");
+    const btnPlay = document.getElementById("play");
+    const btnPause = document.getElementById("pause");
+    const btnReset = document.getElementById("reset");
+    const selSpeed = document.getElementById("speed");
+
+    // legend
+    for (const key of Object.keys(COLORS)) {
+      const el = document.createElement("div");
+      el.className = "key";
+      const sw = document.createElement("span"); sw.className = "swatch"; sw.style.background = COLORS[key];
+      const lab = document.createElement("span"); lab.textContent = key;
+      el.appendChild(sw); el.appendChild(lab); legend.appendChild(el);
+    }
+
+    // create row containers with labeled couplets
+    const rows = {};
+    for (const model of MODELS) {
+      const row = document.createElement("div"); row.className = "row";
+      const label = document.createElement("div"); label.className = "rowLabel"; label.textContent = model;
+      row.appendChild(label);
+      // income group
+      const incomeGroup = document.createElement("div"); incomeGroup.className = "subGroup";
+      const incomeLbl = document.createElement("div"); incomeLbl.className = "subLabel"; incomeLbl.textContent = "Income";
+      const incomeBar = document.createElement("div"); incomeBar.className = "subBar"; incomeBar.style.background = COLORS["Income"];
+      const incomeVal = document.createElement("div"); incomeVal.className = "subValue"; incomeBar.appendChild(incomeVal);
+      incomeGroup.appendChild(incomeLbl); incomeGroup.appendChild(incomeBar);
+      // equity group
+      const equityGroup = document.createElement("div"); equityGroup.className = "subGroup";
+      const equityLbl = document.createElement("div"); equityLbl.className = "subLabel"; equityLbl.textContent = "Equity";
+      const equityBar = document.createElement("div"); equityBar.className = "subBar"; equityBar.style.background = COLORS["Equity"];
+      const equityVal = document.createElement("div"); equityVal.className = "subValue"; equityBar.appendChild(equityVal);
+      equityGroup.appendChild(equityLbl); equityGroup.appendChild(equityBar);
+      // append groups
+      row.appendChild(incomeGroup);
+      row.appendChild(equityGroup);
+      chart.appendChild(row);
+      rows[model] = { incomeBar, equityBar, incomeVal, equityVal };
+    }
+
+    let currentIndex = -1;
+    let timer = null;
+    let transitionMs = 1200;
+
+    // Precompute global maxima for stable scaling across all years
+    const GLOBAL_INC_MAX = Math.max(...FRAMES.flatMap(f => MODELS.map(m => Math.abs(f[m].Income))));
+    const GLOBAL_EQ_MAX  = Math.max(...FRAMES.flatMap(f => MODELS.map(m => Math.abs(f[m].Equity))));
+
+    function layout(frame) {
+      const pad = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chartPadding')) || 24;
+      const labelSpace = 140; // left model labels
+      const innerWidth = Math.max(60, chart.clientWidth - pad*2 - labelSpace - 80); // 80 for sub labels + gaps
+
+      // Use global scaling to preserve rank perception across years
+      const incMax = GLOBAL_INC_MAX || 1;
+      const eqMax  = GLOBAL_EQ_MAX  || 1;
+
+      for (const model of MODELS) {
+        const { incomeBar, equityBar, incomeVal, equityVal } = rows[model];
+        const inc = frame[model].Income; const eq = frame[model].Equity;
+        const wInc = Math.max(4, (Math.abs(inc) / incMax) * innerWidth);
+        const wEq  = Math.max(4, (Math.abs(eq)  / eqMax ) * innerWidth);
+        incomeBar.style.width = wInc + "px";
+        equityBar.style.width = wEq + "px";
+
+        // Value labels with negative handling: show negatives to the left of the bar
+        incomeVal.textContent = fmt(inc);
+        equityVal.textContent = fmt(eq);
+
+        if (inc < 0) {
+          incomeVal.style.right = 'auto';
+          incomeVal.style.left = '-56px';
+          incomeVal.style.textAlign = 'right';
+        } else {
+          incomeVal.style.left = 'auto';
+          incomeVal.style.right = '8px';
+          incomeVal.style.textAlign = 'left';
+        }
+        if (eq < 0) {
+          equityVal.style.right = 'auto';
+          equityVal.style.left = '-56px';
+          equityVal.style.textAlign = 'right';
+        } else {
+          equityVal.style.left = 'auto';
+          equityVal.style.right = '8px';
+          equityVal.style.textAlign = 'left';
+        }
+      }
+      dateBadge.textContent = frame.year;
+
+      const rowsHtml = MODELS.map(m => `${m}: Income ${fmt(frame[m].Income)} | Equity ${fmt(frame[m].Equity)}`).join(' · ');
+      document.getElementById('currentValues').textContent = rowsHtml;
+    }
+
+    function fmt(n){
+      const sign = n < 0 ? '-' : '';
+      const v = Math.abs(n);
+      if (v >= 1_000_000) return `${sign}$${(v/1_000_000).toFixed(1)}M`;
+      if (v >= 1_000) return `${sign}$${Math.round(v/1_000)}K`;
+      return `${sign}$${Math.round(v).toLocaleString()}`;
+    }
+
+    function render(index) { layout(FRAMES[index]); currentIndex = index; }
+    function step() { const next = (currentIndex + 1) % FRAMES.length; render(next); }
+    function play() { btnPlay.disabled = true; btnPause.disabled = false; clearInterval(timer); timer = setInterval(step, transitionMs); }
+    function pause() { btnPlay.disabled = false; btnPause.disabled = true; clearInterval(timer); }
+    function reset() { pause(); render(0); }
+
+    selSpeed.addEventListener("change", () => { transitionMs = 1200 / Number(selSpeed.value); if (timer) play(); });
+    btnPlay.addEventListener("click", play);
+    btnPause.addEventListener("click", pause);
+    btnReset.addEventListener("click", reset);
+
+    render(0);
+  </script>
+</body>
+</html>
